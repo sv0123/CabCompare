@@ -1,32 +1,38 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 /**
- * A lightweight wrapper around the Google Places Autocomplete widget.
- *
+ * Google Places Autocomplete input.
  * Props:
- *  - placeholder: string shown in the input
- *  - onSelect(address, place): callback when a place is selected from suggestions
- *  - disabled: boolean
+ *  - placeholder : string
+ *  - onSelect(address, { lat, lng })  ← now returns coordinates too
+ *  - loaded      : bool (Google SDK ready?)
+ *  - disabled    : bool
  */
 export default function AutocompleteInput({ placeholder, onSelect, disabled = false, loaded = true }) {
   const inputRef = useRef(null);
   const [value, setValue] = useState('');
 
   useEffect(() => {
-    if (!loaded || !window.google || !window.google.maps || !window.google.maps.places) return;
+    if (!loaded || !window.google?.maps?.places) return;
 
     const autocomplete = new window.google.maps.places.Autocomplete(inputRef.current, {
       types: ['geocode'],
+      // Request geometry field so we get lat/lng
+      fields: ['formatted_address', 'name', 'geometry'],
     });
 
     autocomplete.addListener('place_changed', () => {
       const place = autocomplete.getPlace();
-      // formatted_address is more user friendly; if absent use input value
-      const address = place.formatted_address || place.name || value;
+      const address = place.formatted_address || place.name || '';
+
+      // Extract lat/lng from the geometry
+      const lat = place.geometry?.location?.lat() ?? null;
+      const lng = place.geometry?.location?.lng() ?? null;
+
       setValue(address);
-      if (onSelect) onSelect(address, place);
+      if (onSelect) onSelect(address, { lat, lng });
     });
-  }, [loaded]);
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <input
@@ -36,7 +42,11 @@ export default function AutocompleteInput({ placeholder, onSelect, disabled = fa
       onChange={(e) => setValue(e.target.value)}
       placeholder={placeholder}
       disabled={disabled}
-      style={{ width: '100%', padding: '10px', border: '1px solid #d1d5db', borderRadius: '5px' }}
+      style={{
+        width: '100%', padding: '10px',
+        border: '1px solid #d1d5db', borderRadius: '6px',
+        fontSize: '14px', boxSizing: 'border-box',
+      }}
     />
   );
 }
